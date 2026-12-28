@@ -1,6 +1,7 @@
 'use strict';
 // Command-line door to transactionService.js
-// Usage: node hisab.js <command> '<json>'
+// Usage: node hisab.js <command> key=value ...
+// key=value works the same in PowerShell, CMD and bash (JSON quoting does not)
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -31,13 +32,25 @@ const commands = {
   delete: (d) => service.deleteTransaction(db, d.id),
 };
 
-const [name, json = '{}'] = process.argv.slice(2);
+const [name, ...pairs] = process.argv.slice(2);
+
+function parseArgs(list) {
+  const data = {};
+  for (const pair of list) {
+    const at = pair.indexOf('=');
+    if (at < 1) throw new Error(`Expected key=value, got: ${pair}`);
+    const key = pair.slice(0, at);
+    const value = pair.slice(at + 1);
+    data[key] = key === 'amount' || key === 'id' ? Number(value) : value;
+  }
+  return data;
+}
 let result;
 try {
   if (!Object.hasOwn(commands, name)) {
     throw new Error(`Unknown command. Use: ${Object.keys(commands).join(', ')}`);
   }
-  result = commands[name](JSON.parse(json));
+  result = commands[name](parseArgs(pairs));
 } catch (error) {
   result = { status: 400, body: { error: error.message } };
 }
